@@ -78,6 +78,8 @@ fun AuthorBooksScreen(
                 title = ui.error?.asString(LocalContext.current)
                     ?: stringResource(R.string.author_books_empty),
                 error = ui.error != null,
+                actionLabel = if (ui.error != null) stringResource(R.string.action_retry) else null,
+                onAction = if (ui.error != null) vm::load else null,
                 shape = MaterialShapes.SoftBurst,
                 modifier = Modifier
                     .fillMaxSize()

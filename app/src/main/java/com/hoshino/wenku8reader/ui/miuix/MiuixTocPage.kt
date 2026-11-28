@@ -1,9 +1,8 @@
 package com.hoshino.wenku8reader.ui.miuix
 
+import com.hoshino.wenku8reader.ui.components.ReaderMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -173,8 +172,8 @@ private fun MiuixVolumeSection(
 
         AnimatedVisibility(
             visible = !collapsed,
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically(),
+            enter = ReaderMotion.panelEnter() + expandVertically(ReaderMotion.enter()),
+            exit = ReaderMotion.panelExit() + shrinkVertically(ReaderMotion.exit()),
         ) {
             Column(Modifier.fillMaxWidth()) {
                 volume.chapters.forEach { chapter ->

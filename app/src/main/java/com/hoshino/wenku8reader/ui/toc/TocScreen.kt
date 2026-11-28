@@ -1,9 +1,9 @@
 package com.hoshino.wenku8reader.ui.toc
 
+import androidx.compose.ui.platform.LocalContext
+import com.hoshino.wenku8reader.ui.components.ReaderMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -105,7 +105,10 @@ fun TocScreen(
             }
 
             ui.volumes.isEmpty() -> ExpressiveEmptyState(
-                title = stringResource(R.string.toc_empty),
+                title = ui.error?.asString(LocalContext.current) ?: stringResource(R.string.toc_empty),
+                error = ui.error != null,
+                actionLabel = if (ui.error != null) stringResource(R.string.action_retry) else null,
+                onAction = if (ui.error != null) vm::load else null,
                 shape = MaterialShapes.Cookie9Sided,
                 modifier = Modifier
                     .fillMaxSize()
@@ -169,10 +172,8 @@ private fun VolumeSection(
 
         AnimatedVisibility(
             visible = !collapsed,
-            enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
-                expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
-            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
+            enter = ReaderMotion.panelEnter() + expandVertically(ReaderMotion.enter()),
+            exit = ReaderMotion.panelExit() + shrinkVertically(ReaderMotion.exit()),
         ) {
             Column(Modifier.fillMaxWidth()) {
                 volume.chapters.forEach { chapter ->

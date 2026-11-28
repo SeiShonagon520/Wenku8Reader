@@ -1,7 +1,11 @@
 package com.hoshino.wenku8reader.ui.bookcase
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,24 +58,30 @@ fun BookcaseShelfView(
     contentPadding: PaddingValues = PaddingValues(top = 12.dp, bottom = 24.dp),
 ) {
     // 按每层 3 本书分组
-    val chunked = entries.chunked(3)
-    val isDark = isSystemInDarkTheme()
+    val chunked = remember(entries) { entries.chunked(3) }
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(28.dp),
-    ) {
-        items(chunked) { rowBooks ->
-            ShelfRow(
-                books = rowBooks,
-                onOpenBook = onOpenBook,
-                isBatchMode = isBatchMode,
-                selectedBookIds = selectedBookIds,
-                onToggleSelect = onToggleSelect,
-                onLongClickBook = onLongClickBook,
-                isDark = isDark,
-            )
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val direction = LocalLayoutDirection.current
+        val horizontalPadding = contentPadding.calculateLeftPadding(direction) + contentPadding.calculateRightPadding(direction)
+        val coverWidth = ((maxWidth - horizontalPadding - 32.dp) / 3).coerceIn(0.dp, 96.dp)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = contentPadding,
+            verticalArrangement = Arrangement.spacedBy(28.dp),
+        ) {
+            items(chunked) { rowBooks ->
+                ShelfRow(
+                    books = rowBooks,
+                    coverWidth = coverWidth,
+                    onOpenBook = onOpenBook,
+                    isBatchMode = isBatchMode,
+                    selectedBookIds = selectedBookIds,
+                    onToggleSelect = onToggleSelect,
+                    onLongClickBook = onLongClickBook,
+                    isDark = isDark,
+                )
+            }
         }
     }
 }
@@ -79,6 +89,7 @@ fun BookcaseShelfView(
 @Composable
 private fun ShelfRow(
     books: List<BookcaseEntry>,
+    coverWidth: Dp,
     onOpenBook: (Int) -> Unit,
     isBatchMode: Boolean,
     selectedBookIds: Set<Int>,
@@ -100,6 +111,7 @@ private fun ShelfRow(
             books.forEach { book ->
                 ShelfBookItem(
                     entry = book,
+                    coverWidth = coverWidth,
                     isBatchMode = isBatchMode,
                     isSelected = book.bookId in selectedBookIds,
                     onClick = {
@@ -111,7 +123,7 @@ private fun ShelfRow(
             }
             // 补齐空白占位，保证前排对齐
             repeat(3 - books.size) {
-                Spacer(Modifier.width(96.dp))
+                Spacer(Modifier.width(coverWidth))
             }
         }
 
@@ -123,6 +135,7 @@ private fun ShelfRow(
 @Composable
 private fun ShelfBookItem(
     entry: BookcaseEntry,
+    coverWidth: Dp,
     isBatchMode: Boolean,
     isSelected: Boolean,
     onClick: () -> Unit,
@@ -130,15 +143,16 @@ private fun ShelfBookItem(
 ) {
     Column(
         modifier = Modifier
-            .width(96.dp)
-            .bounceClick(targetScale = 0.93f, onLongClick = onLongClick, onClick = onClick),
+            .width(coverWidth)
+            .bounceClick(onLongClick = onLongClick, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box {
             BookCover3D(
+                crossfade = false,
                 url = entry.coverUrl,
-                width = 96.dp,
-                height = 138.dp,
+                width = coverWidth,
+                height = coverWidth * (138f / 96f),
                 contentDescription = entry.title,
                 cornerRadius = 6.dp,
                 elevation = 8.dp,

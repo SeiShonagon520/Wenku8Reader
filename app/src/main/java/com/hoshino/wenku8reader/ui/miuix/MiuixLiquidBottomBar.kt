@@ -12,9 +12,8 @@
 
 package com.hoshino.wenku8reader.ui.miuix
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.EaseOut
-import androidx.compose.animation.core.spring
+import androidx.compose.runtime.rememberUpdatedState
+import com.hoshino.wenku8reader.ui.components.LocalReduceMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -33,10 +32,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -58,15 +55,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastCoerceIn
-import androidx.compose.ui.util.fastRoundToInt
 import androidx.compose.ui.util.lerp
 import com.hoshino.wenku8reader.ui.miuix.liquid.DampedDragAnimation
 import com.hoshino.wenku8reader.ui.miuix.liquid.InteractiveHighlight
 import com.hoshino.wenku8reader.ui.miuix.liquid.rememberCombinedBackdrop
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.blur
 import top.yukonga.miuix.kmp.blur.drawBackdrop
@@ -74,7 +66,6 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import kotlin.math.sign
 
 /** Tab 内容的缩放系数（按压时由底栏下发，例如 1.2 倍）。 */
 internal val LocalFloatingBottomBarTabScale = staticCompositionLocalOf { { 1f } }
@@ -141,93 +132,37 @@ internal fun MiuixLiquidBottomBar(
     val animationScope = rememberCoroutineScope()
 
     var tabWidthPx by remember { mutableFloatStateOf(0f) }
-    var totalWidthPx by remember { mutableFloatStateOf(0f) }
 
-    val offsetAnimation = remember { Animatable(0f) }
-    val rubberBandPx = with(density) { 4.dp.toPx() }
-    val panelOffset by remember(rubberBandPx) {
-        derivedStateOf {
-            if (totalWidthPx == 0f) {
-                0f
-            } else {
-                val fraction = (offsetAnimation.value / totalWidthPx).fastCoerceIn(-1f, 1f)
-                rubberBandPx * fraction.sign * EaseOut.transform(kotlin.math.abs(fraction))
-            }
-        }
-    }
-
-    var currentIndex by remember(selectedIndex) { mutableIntStateOf(selectedIndex()) }
-
-    class DampedDragAnimationHolder {
-        var instance: DampedDragAnimation? = null
-    }
-
-    val holder = remember { DampedDragAnimationHolder() }
-
-    val dampedDragAnimation = remember(animationScope, tabsCount, density, isLtr) {
+    val reduced = rememberUpdatedState(LocalReduceMotion.current)
+    val selection = rememberUpdatedState(selectedIndex)
+    val onTabSelected = rememberUpdatedState(onSelected)
+    val dampedDragAnimation = remember(animationScope, tabsCount, isLtr) {
         DampedDragAnimation(
-            animationScope = animationScope,
-            initialValue = selectedIndex().toFloat(),
-            valueRange = 0f..(tabsCount - 1).toFloat(),
-            visibilityThreshold = 0.001f,
-            initialScale = 1f,
-            pressedScale = 78f / 56f,
-            canDrag = { offset ->
-                val anim = holder.instance ?: return@DampedDragAnimation true
-                if (tabWidthPx == 0f) return@DampedDragAnimation false
-
-                val currentValue = anim.value
-                val indicatorX = currentValue * tabWidthPx
-                val padding = with(density) { 4.dp.toPx() }
-                val globalTouchX = if (isLtr) {
-                    padding + indicatorX + offset.x
-                } else {
-                    totalWidthPx - padding - tabWidthPx - indicatorX + offset.x
-                }
-                globalTouchX in 0f..totalWidthPx
+            scope = animationScope,
+            initialValue = selection.value().toFloat(),
+            lastIndex = tabsCount - 1,
+            reduced = { reduced.value },
+            toTabDelta = { delta ->
+                if (tabWidthPx > 0f) delta / tabWidthPx * (if (isLtr) 1f else -1f) else 0f
             },
-            onDragStarted = {},
-            onDragStopped = {
-                val targetIndex = targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
-                currentIndex = targetIndex
-                animateToValue(targetIndex.toFloat())
-                animationScope.launch {
-                    offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
-                }
-            },
-            onDrag = { _, dragAmount ->
-                if (tabWidthPx > 0) {
-                    updateValue(
-                        (targetValue + dragAmount.x / tabWidthPx * if (isLtr) 1f else -1f)
-                            .fastCoerceIn(0f, (tabsCount - 1).toFloat()),
-                    )
-                    animationScope.launch {
-                        offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x)
-                    }
-                }
-            },
-        ).also { holder.instance = it }
+            selectedIndex = { selection.value() },
+            onSelected = { onTabSelected.value(it) },
+        )
     }
 
-    LaunchedEffect(selectedIndex) {
-        snapshotFlow { selectedIndex() }.collectLatest { currentIndex = it }
-    }
     LaunchedEffect(dampedDragAnimation) {
-        snapshotFlow { currentIndex }.drop(1).collectLatest { index ->
-            dampedDragAnimation.animateToValue(index.toFloat())
-            onSelected(index)
-        }
+        snapshotFlow { selection.value() }.collect { dampedDragAnimation.moveTo(it) }
     }
 
-    val interactiveHighlight = remember(animationScope, tabWidthPx) {
+    val interactiveHighlight = remember(animationScope, isLtr, dampedDragAnimation) {
         InteractiveHighlight(
             animationScope = animationScope,
             position = { size, _ ->
                 Offset(
                     if (isLtr) {
-                        (dampedDragAnimation.value + 0.5f) * tabWidthPx + panelOffset
+                        (dampedDragAnimation.value + 0.5f) * tabWidthPx
                     } else {
-                        size.width - (dampedDragAnimation.value + 0.5f) * tabWidthPx + panelOffset
+                        size.width - (dampedDragAnimation.value + 0.5f) * tabWidthPx
                     },
                     size.height / 2f,
                 )
@@ -247,11 +182,9 @@ internal fun MiuixLiquidBottomBar(
         Row(
             Modifier
                 .onGloballyPositioned { coords ->
-                    totalWidthPx = coords.size.width.toFloat()
-                    val contentWidthPx = totalWidthPx - with(density) { 8.dp.toPx() }
+                    val contentWidthPx = coords.size.width.toFloat() - with(density) { 8.dp.toPx() }
                     tabWidthPx = (contentWidthPx / tabsCount).coerceAtLeast(0f)
                 }
-                .graphicsLayer { translationX = panelOffset }
                 .dropShadow(
                     shape = pillShape,
                     shadow = Shadow(
@@ -283,7 +216,7 @@ internal fun MiuixLiquidBottomBar(
                                 val width = size.width.coerceAtLeast(1f)
                                 val s = lerp(
                                     1f,
-                                    1f + 16.dp.toPx() / width,
+                                    1f + 4.dp.toPx() / width,
                                     dampedDragAnimation.pressProgress,
                                 )
                                 scaleX = s
@@ -295,7 +228,7 @@ internal fun MiuixLiquidBottomBar(
                         Modifier.background(containerColor, pillShape)
                     },
                 )
-                .then(if (isBlurEnabled) interactiveHighlight.modifier else Modifier)
+                .then(if (isBlurEnabled && !reduced.value) interactiveHighlight.modifier else Modifier)
                 .height(64.dp)
                 .padding(4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -311,7 +244,7 @@ internal fun MiuixLiquidBottomBar(
             // 滑块再对"页面 + 这一层"做折射，于是选中项的强调色会出现在滑块玻璃内部。
             CompositionLocalProvider(
                 LocalFloatingBottomBarTabScale provides {
-                    lerp(1f, 1.2f, dampedDragAnimation.pressProgress)
+                    lerp(1f, 1.02f, dampedDragAnimation.pressProgress)
                 },
                 LocalContentColor provides accentColor,
             ) {
@@ -320,8 +253,7 @@ internal fun MiuixLiquidBottomBar(
                         .clearAndSetSemantics {}
                         .alpha(0f)
                         .layerBackdrop(tabsBackdrop)
-                        .graphicsLayer { translationX = panelOffset }
-                        .drawBackdrop(
+                                .drawBackdrop(
                             backdrop = backdrop,
                             shape = { pillShape },
                             effects = {
@@ -334,7 +266,7 @@ internal fun MiuixLiquidBottomBar(
                             },
                             onDrawSurface = { drawRect(containerColor) },
                         )
-                        .then(interactiveHighlight.modifier)
+                        .then(if (!reduced.value) interactiveHighlight.modifier else Modifier)
                         .height(56.dp)
                         .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -352,12 +284,12 @@ internal fun MiuixLiquidBottomBar(
                         .graphicsLayer {
                             val progressOffset = dampedDragAnimation.value * tabWidthPx
                             translationX = if (isLtr) {
-                                progressOffset + panelOffset
+                                progressOffset
                             } else {
-                                -progressOffset + panelOffset
+                                -progressOffset
                             }
                         }
-                        .then(interactiveHighlight.gestureModifier)
+                        .then(if (!reduced.value) interactiveHighlight.gestureModifier else Modifier)
                         .then(dampedDragAnimation.modifier)
                         .drawBackdrop(
                             backdrop = combinedBackdrop,
@@ -365,8 +297,8 @@ internal fun MiuixLiquidBottomBar(
                             effects = {
                                 val progress = dampedDragAnimation.pressProgress
                                 lens(
-                                    refractionHeight = 10.dp.toPx() * progress,
-                                    refractionAmount = 14.dp.toPx() * progress,
+                                    refractionHeight = 6.dp.toPx() * progress,
+                                    refractionAmount = 7.dp.toPx() * progress,
                                     depthEffect = true,
                                     chromaticAberration = 0.5f,
                                 )
@@ -375,11 +307,9 @@ internal fun MiuixLiquidBottomBar(
                                 pillHighlight.copy(alpha = dampedDragAnimation.pressProgress)
                             },
                             layerBlock = {
-                                scaleX = dampedDragAnimation.scaleX
-                                scaleY = dampedDragAnimation.scaleY
-                                val velocity = dampedDragAnimation.velocity / 10f
-                                scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
-                                scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
+                                val scale = lerp(1f, 1.06f, dampedDragAnimation.pressProgress)
+                                scaleX = scale
+                                scaleY = scale
                             },
                             onDrawSurface = {
                                 val progress = dampedDragAnimation.pressProgress
@@ -411,9 +341,9 @@ internal fun MiuixLiquidBottomBar(
                         .graphicsLayer {
                             val progressOffset = dampedDragAnimation.value * tabWidthPx
                             translationX = if (isLtr) {
-                                progressOffset + panelOffset
+                                progressOffset
                             } else {
-                                -progressOffset + panelOffset
+                                -progressOffset
                             }
                         }
                         .then(dampedDragAnimation.modifier)

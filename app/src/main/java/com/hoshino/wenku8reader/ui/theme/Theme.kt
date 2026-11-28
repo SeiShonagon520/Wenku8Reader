@@ -1,5 +1,7 @@
 package com.hoshino.wenku8reader.ui.theme
 
+import com.hoshino.wenku8reader.ui.components.LocalReduceMotion
+import com.hoshino.wenku8reader.ui.components.rememberReduceMotion
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -52,7 +54,8 @@ fun Wenku8ReaderTheme(
     uiStyle: UiStyle = UiStyle.MATERIAL3,
     content: @Composable () -> Unit,
 ) {
-    CompositionLocalProvider(LocalUiStyle provides uiStyle) {
+    val reduced = rememberReduceMotion()
+    CompositionLocalProvider(LocalUiStyle provides uiStyle, LocalReduceMotion provides reduced.value) {
         if (uiStyle == UiStyle.MIUIX) {
             MiuixRootTheme(
                 darkTheme = darkTheme,

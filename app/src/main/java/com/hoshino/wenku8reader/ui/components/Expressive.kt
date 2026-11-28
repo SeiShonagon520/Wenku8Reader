@@ -6,6 +6,10 @@
 
 package com.hoshino.wenku8reader.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.progressSemantics
+import androidx.compose.material.icons.filled.HourglassEmpty
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -32,7 +36,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LoadingIndicator
@@ -346,18 +349,15 @@ fun ExpressiveLoadingIndicator(
     size: Dp = 48.dp,
     color: Color = MaterialTheme.colorScheme.primary,
 ) {
-    LoadingIndicator(
-        modifier = modifier.size(size),
-        color = color,
-    )
+    if (!ReaderMotion.busy(true)) return
+    if (LocalReduceMotion.current) {
+        StaticLoadingIndicator(modifier.size(size), color)
+    } else {
+        LoadingIndicator(modifier = modifier.size(size), color = color)
+    }
 }
 
-/**
- * 活跃进度（下载 / 更新）：M3 Expressive 波浪进度条。
- *
- * 静止或长期存在的进度（如书架已读比例）用普通 LinearProgressIndicator ——
- * 波浪动效是为"正在进行"的短时任务准备的。
- */
+/** 活跃任务只在进度变化时插值，长时间等待时保持安静。 */
 @Composable
 fun ActiveProgressBar(
     progress: () -> Float,
@@ -365,12 +365,23 @@ fun ActiveProgressBar(
     color: Color = MaterialTheme.colorScheme.primary,
     trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
 ) {
-    LinearWavyProgressIndicator(
-        progress = progress,
-        modifier = modifier,
-        color = color,
-        trackColor = trackColor,
-    )
+    val displayed = animateFloatAsState(progress().coerceIn(0f, 1f), ReaderMotion.feedback(), label = "taskProgress")
+    LinearProgressIndicator(progress = { displayed.value }, modifier = modifier, color = color, trackColor = trackColor)
+
+}
+
+@Composable
+internal fun StaticLoadingIndicator(modifier: Modifier, color: Color) {
+    Icon(Icons.Filled.HourglassEmpty, contentDescription = null, modifier = modifier.progressSemantics(), tint = color)
+}
+
+@Composable
+internal fun ChapterLoadIndicator(modifier: Modifier = Modifier) {
+    if (LocalReduceMotion.current) {
+        StaticLoadingIndicator(Modifier.size(22.dp), MaterialTheme.colorScheme.primary)
+    } else {
+        LinearProgressIndicator(modifier = modifier)
+    }
 }
 
 // ---------------------------------------------------------------------------

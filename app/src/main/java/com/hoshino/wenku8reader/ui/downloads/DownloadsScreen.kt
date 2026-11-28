@@ -1,10 +1,7 @@
 package com.hoshino.wenku8reader.ui.downloads
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import com.hoshino.wenku8reader.ui.components.ReaderMotion
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
@@ -109,7 +106,7 @@ fun DownloadsScreen(
                     TonalCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .animateItem()
+                            .animateItem(fadeInSpec = ReaderMotion.enter(), placementSpec = ReaderMotion.settle(), fadeOutSpec = ReaderMotion.exit())
                             .padding(horizontal = 16.dp, vertical = 6.dp),
                     ) {
                         Column(Modifier.padding(16.dp)) {
@@ -142,9 +139,7 @@ fun DownloadsScreen(
                             }
                             AnimatedContent(
                                 targetState = j.status,
-                                transitionSpec = {
-                                    fadeIn(tween(250)) togetherWith fadeOut(tween(200))
-                                },
+                                transitionSpec = { with(ReaderMotion) { replace() } },
                                 label = "jobStatus",
                             ) { st ->
                                 when (st) {

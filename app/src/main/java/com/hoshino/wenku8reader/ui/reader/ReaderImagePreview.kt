@@ -1,8 +1,9 @@
 package com.hoshino.wenku8reader.ui.reader
 
+import com.hoshino.wenku8reader.ui.components.LocalReduceMotion
+import com.hoshino.wenku8reader.ui.components.ReaderMotion
 import android.content.Context
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -75,19 +76,17 @@ fun ReaderImagePreview(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val request = remember(url) {
+    val reduced = LocalReduceMotion.current
+    val request = remember(context, url, reduced) {
         ImageRequest.Builder(context)
             .data(Wenku8Hosts.normalizeImageUrl(url))
             .setHeader("Referer", Wenku8Hosts.IMAGE_REFERER)
-            .crossfade(true)
+            .apply { if (!reduced) crossfade(ReaderMotion.ImageFadeMillis) }
             .build()
     }
 
     var showSaveDialog by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
-
-    // 拦截返回手势
-    BackHandler(onBack = onDismiss)
 
     val zoomableState = rememberZoomableState(
         zoomSpec = ZoomSpec(maxZoomFactor = PREVIEW_MAX_SCALE)

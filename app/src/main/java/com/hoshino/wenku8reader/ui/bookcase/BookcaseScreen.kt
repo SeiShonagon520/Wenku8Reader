@@ -1,10 +1,8 @@
 package com.hoshino.wenku8reader.ui.bookcase
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import com.hoshino.wenku8reader.ui.components.ReaderMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +36,6 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Checklist
@@ -667,14 +664,10 @@ fun BookcasePage(
                     )
                 } else {
                     // 核心内容区：视角平滑淡入切换
-                    AnimatedContent(
-                        targetState = ui.viewMode,
-                        transitionSpec = {
-                            fadeIn(animationSpec = tween(220)) togetherWith
-                                fadeOut(animationSpec = tween(150))
-                        },
+                    BookcaseViewSwitcher(
+                        mode = ui.viewMode,
+                        itemCount = ui.visibleEntries.size,
                         modifier = Modifier.weight(1f),
-                        label = "bookcaseViewTransition",
                     ) { mode ->
                         when (mode) {
                             BookcaseViewMode.COMPACT -> BookcaseCompactGridView(
@@ -714,7 +707,7 @@ fun BookcasePage(
                                             else onOpenBook(entry.bookId)
                                         },
                                         onLongClick = { vm.enterBatchMode(entry.bookId) },
-                                        modifier = Modifier.animateItem(),
+                                        modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = ReaderMotion.settle(), fadeOutSpec = null),
                                     )
                                 }
                                 item { Spacer(Modifier.height(24.dp)) }
@@ -818,37 +811,11 @@ private fun BookcaseSortBar(
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-
-    // 根据排序类型与当前正反向动态展示指示图标
-    val sortIcon = when {
-        ui.sortType == BookcaseSortType.DEFAULT -> Icons.Filled.SwapVert
-        !ui.sortReversed -> Icons.Filled.ArrowDownward
-        else -> Icons.Filled.ArrowUpward
-    }
-
-    val handleToggleReverseWithToast = {
-        val willBeReversed = !ui.sortReversed
-        onToggleReverse()
-        val tip = when (ui.sortType) {
-            BookcaseSortType.LATEST ->
-                if (willBeReversed) "已切换为：最早更新排在前（旧到新）"
-                else "已切换为：最新更新排在前（新到旧）"
-            BookcaseSortType.LAST_READ ->
-                if (willBeReversed) "已切换为：较早阅读的书排在前"
-                else "已切换为：最近阅读的书排在前"
-            BookcaseSortType.NAME ->
-                if (willBeReversed) "已切换为：书名降序（Z → A）"
-                else "已切换为：书名升序（A → Z）"
-            BookcaseSortType.WORD_COUNT ->
-                if (willBeReversed) "已切换为：字数由少到多"
-                else "已切换为：字数由多到少"
-            BookcaseSortType.DEFAULT ->
-                if (willBeReversed) "已开启倒序排列"
-                else "已恢复默认顺序"
-        }
-        Toast.makeText(context, tip, Toast.LENGTH_SHORT).show()
-    }
+    val rotation by animateFloatAsState(
+        targetValue = if (ui.sortReversed) 180f else 0f,
+        animationSpec = ReaderMotion.feedback(),
+        label = "sortDirection",
+    )
 
     Box(modifier) {
         SplitButtonLayout(
@@ -867,12 +834,15 @@ private fun BookcaseSortBar(
                 SplitButtonDefaults.TonalTrailingButton(
                     checked = ui.sortReversed && ui.sortType != BookcaseSortType.DEFAULT,
                     enabled = ui.sortType != BookcaseSortType.DEFAULT,
-                    onCheckedChange = { handleToggleReverseWithToast() },
+                    onCheckedChange = { onToggleReverse() },
                 ) {
                     Icon(
-                        sortIcon,
+                        if (ui.sortType == BookcaseSortType.DEFAULT) Icons.Filled.SwapVert
+                        else Icons.Filled.ArrowDownward,
                         contentDescription = stringResource(R.string.bookcase_sort_reverse),
-                        modifier = Modifier.size(SplitButtonDefaults.TrailingIconSize),
+                        modifier = Modifier.size(SplitButtonDefaults.TrailingIconSize).graphicsLayer {
+                            rotationZ = if (ui.sortType == BookcaseSortType.DEFAULT) 0f else rotation
+                        },
                     )
                 }
             },
@@ -980,7 +950,7 @@ private fun BookcaseCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
-            .bounceClick(targetScale = 0.97f, onLongClick = onLongClick, onClick = onClick),
+            .bounceClick(onLongClick = onLongClick, onClick = onClick),
     ) {
         Row(
             Modifier
@@ -990,6 +960,7 @@ private fun BookcaseCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BookCover3D(
+                crossfade = false,
                 url = entry.coverUrl,
                 width = 72.dp,
                 height = 102.dp,

@@ -1,10 +1,8 @@
 package com.hoshino.wenku8reader.ui.miuix
 
+import com.hoshino.wenku8reader.ui.components.ActiveProgressBar
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import com.hoshino.wenku8reader.ui.components.ReaderMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,7 +32,6 @@ import com.hoshino.wenku8reader.ui.AppViewModelProvider
 import com.hoshino.wenku8reader.ui.downloads.DownloadsViewModel
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -75,7 +72,11 @@ fun MiuixDownloadsPage(
         ) {
             items(jobs.values.sortedByDescending { it.bookId }, key = { it.bookId }) { job ->
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().animateItem(
+                        fadeInSpec = ReaderMotion.enter(),
+                        placementSpec = ReaderMotion.settle(),
+                        fadeOutSpec = ReaderMotion.exit(),
+                    ),
                     cornerRadius = 16.dp,
                     insideMargin = PaddingValues(14.dp),
                     colors = CardDefaults.defaultColors(
@@ -103,8 +104,10 @@ fun MiuixDownloadsPage(
                         )
                         if (job.status == JobStatus.RUNNING) {
                             Spacer(Modifier.height(8.dp))
-                            LinearProgressIndicator(
-                                progress = job.progress,
+                            ActiveProgressBar(
+                                progress = { job.progress },
+                                color = MiuixTheme.colorScheme.primary,
+                                trackColor = MiuixTheme.colorScheme.onSurfaceContainer.copy(alpha = 0.14f),
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Spacer(Modifier.height(4.dp))
@@ -113,9 +116,7 @@ fun MiuixDownloadsPage(
                         }
                         AnimatedContent(
                             targetState = job.status,
-                            transitionSpec = {
-                                fadeIn(tween(250)) togetherWith fadeOut(tween(200))
-                            },
+                            transitionSpec = { with(ReaderMotion) { replace() } },
                             label = "miuixJobStatus",
                         ) { status ->
                             Text(

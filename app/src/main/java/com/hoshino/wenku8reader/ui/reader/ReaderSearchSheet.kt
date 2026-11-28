@@ -1,5 +1,8 @@
 package com.hoshino.wenku8reader.ui.reader
 
+import com.hoshino.wenku8reader.ui.components.ReaderMotion
+import com.hoshino.wenku8reader.ui.components.ActiveProgressBar
+import com.hoshino.wenku8reader.ui.components.ChapterLoadIndicator
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,7 +27,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -132,16 +134,21 @@ fun ReaderSearchSheet(
             }
 
             // 正在搜索进度条
-            if (state.isSearching) {
+            if (ReaderMotion.busy(state.isSearching)) {
                 Spacer(Modifier.height(12.dp))
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(4.dp))
                 if (state.scope == SearchScope.FULL_BOOK && state.totalToSearch > 0) {
+                    ActiveProgressBar(
+                        progress = { state.searchedCount.toFloat() / state.totalToSearch },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = "正在检索全本：${state.searchedCount}/${state.totalToSearch} 章...",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                } else {
+                    ChapterLoadIndicator(Modifier.fillMaxWidth())
                 }
             }
 

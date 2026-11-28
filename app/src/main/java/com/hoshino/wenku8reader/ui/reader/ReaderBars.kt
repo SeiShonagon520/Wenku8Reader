@@ -1,5 +1,12 @@
 package com.hoshino.wenku8reader.ui.reader
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.hoshino.wenku8reader.ui.components.ReaderMotion
 import android.content.Context
 import android.os.BatteryManager
 import android.text.format.DateFormat
@@ -153,6 +160,7 @@ internal fun ReaderBottomBar(
     prevEnabled: Boolean,
     nextEnabled: Boolean,
     autoTurn: Boolean,
+    quickSettingsOpen: Boolean,
     onToggleAutoTurn: () -> Unit,
     onOpenToc: () -> Unit,
     onSettings: () -> Unit,
@@ -162,16 +170,15 @@ internal fun ReaderBottomBar(
     hazeState: HazeState? = null,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+    BoxWithConstraints(
+        modifier = modifier.fillMaxWidth().navigationBarsPadding(),
     ) {
+        val horizontalMargin = ((maxWidth - 288.dp) / 2).coerceIn(0.dp, 16.dp)
         val shape = RoundedCornerShape(26.dp)
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(horizontal = horizontalMargin, vertical = 8.dp)
                 .then(
                     if (hazeState != null) {
                         Modifier.hazeChild(state = hazeState, style = HazeMaterials.thin())
@@ -187,7 +194,7 @@ internal fun ReaderBottomBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = if (maxWidth >= 340.dp) 10.dp else 0.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -206,22 +213,33 @@ internal fun ReaderBottomBar(
                 }
 
                 // 快速字号与底纸调控面板
-                IconButton(onClick = onQuickSettings) {
-                    Icon(
-                        Icons.Filled.FormatSize,
-                        contentDescription = "快速排版",
-                        tint = MaterialTheme.colorScheme.onSurface,
+                IconToggleButton(checked = quickSettingsOpen, onCheckedChange = { onQuickSettings() }) {
+                    val tint by animateColorAsState(
+                        if (quickSettingsOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        animationSpec = ReaderMotion.feedback(),
+                        label = "quickSettingsTint",
                     )
+                    Icon(Icons.Filled.FormatSize, stringResource(R.string.reader_quick_settings), tint = tint)
                 }
 
                 // 自动翻页
-                IconButton(onClick = onToggleAutoTurn) {
-                    Icon(
-                        if (autoTurn) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        contentDescription = stringResource(R.string.reader_auto_turn),
-                        tint = if (autoTurn) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurface,
-                    )
+                val autoTurnLabel = stringResource(R.string.reader_auto_turn)
+                IconToggleButton(
+                    checked = autoTurn,
+                    onCheckedChange = { onToggleAutoTurn() },
+                    modifier = Modifier.semantics { contentDescription = autoTurnLabel },
+                ) {
+                    AnimatedContent(
+                        targetState = autoTurn,
+                        transitionSpec = { with(ReaderMotion) { replace() } },
+                        label = "autoTurnIcon",
+                    ) { running ->
+                        Icon(
+                            if (running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            tint = if (running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                 }
 
                 // 目录
@@ -339,7 +357,7 @@ internal fun IndicatorBar(
         ) {
             Text(
                 stringResource(R.string.reader_progress_percent, progressPercent),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 color = color,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 11.sp,

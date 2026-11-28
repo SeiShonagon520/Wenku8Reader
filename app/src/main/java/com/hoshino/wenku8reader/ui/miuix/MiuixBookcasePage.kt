@@ -1,11 +1,8 @@
 package com.hoshino.wenku8reader.ui.miuix
 
+import com.hoshino.wenku8reader.ui.bookcase.BookcaseViewSwitcher
 import android.widget.Toast
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import com.hoshino.wenku8reader.ui.components.ReaderMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -259,14 +256,10 @@ fun MiuixBookcasePage(
                             .weight(1f),
                     )
                 } else {
-                    AnimatedContent(
-                        targetState = ui.viewMode,
-                        transitionSpec = {
-                            fadeIn(animationSpec = tween(220)) togetherWith
-                                fadeOut(animationSpec = tween(150))
-                        },
+                    BookcaseViewSwitcher(
+                        mode = ui.viewMode,
+                        itemCount = ui.visibleEntries.size,
                         modifier = Modifier.weight(1f),
-                        label = "miuixBookcaseViewTransition",
                     ) { mode ->
                         when (mode) {
                             BookcaseViewMode.COMPACT -> BookcaseCompactGridView(
@@ -292,7 +285,15 @@ fun MiuixBookcasePage(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 items(ui.visibleEntries, key = { it.bookId }) { entry ->
-                                    MiuixBookCard(entry = entry, onOpenBook = onOpenBook)
+                                    MiuixBookCard(
+                                        entry = entry,
+                                        onOpenBook = onOpenBook,
+                                        modifier = Modifier.animateItem(
+                                            fadeInSpec = null,
+                                            placementSpec = ReaderMotion.settle(),
+                                            fadeOutSpec = null,
+                                        ),
+                                    )
                                 }
                             }
                         }
@@ -315,7 +316,7 @@ private fun MiuixBookCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .bounceClick(0.97f) { onOpenBook(entry.bookId) },
+            .bounceClick() { onOpenBook(entry.bookId) },
         cornerRadius = 16.dp,
         insideMargin = PaddingValues(12.dp),
         colors = CardDefaults.defaultColors(
@@ -325,6 +326,7 @@ private fun MiuixBookCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BookCover3D(
+                crossfade = false,
                 url = entry.coverUrl,
                 width = 68.dp,
                 height = 96.dp,
