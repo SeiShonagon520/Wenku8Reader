@@ -1,5 +1,14 @@
 package com.hoshino.wenku8reader.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import com.hoshino.wenku8reader.ui.components.LocalReduceMotion
+import com.hoshino.wenku8reader.ui.components.ReaderMotion
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -37,7 +46,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
@@ -193,61 +201,61 @@ fun MainScaffold() {
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        bottomBar = {
-            // 悬浮底栏**不占用** bottomBar 槽位（它是覆盖在内容之上的浮层，见下方 Box）：
-            // 否则槽位高度（胶囊 + miuix 内部余量 + 系统栏 inset）会在内容下方留下一条空白带。
-            if (isMain && !floatingBar) {
-                MainBottomBar(
-                    mainPagerState = mainPagerState,
-                )
-            }
-        },
-    ) { inner ->
-        // 页面切换动效统一取自主题的 motion scheme：
-        // Expressive 主题下是带弹性空间感的滑动，标准主题下自动退化为线性过渡。
-        val motion = MaterialTheme.motionScheme
+    ) { _ ->
+        val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
+        val routeOffset = with(LocalDensity.current) { 24.dp.roundToPx() } * direction
+        val reduced = LocalReduceMotion.current
+        val floating = updateTransition(isMain && floatingBar, label = "floatingNavigation")
+        val recordBackdrop = glassEnabled && !reduced && (floating.currentState || floating.targetState)
         Box(Modifier.fillMaxSize()) {
         NavHost(
             navController = nav,
             startDestination = Routes.MAIN,
             modifier = Modifier
-                .padding(bottom = inner.calculateBottomPadding())
                 // 模糊源只登记页面内容；底栏（消费者）在外层 Box 里，不在这一层内，
                 // 避免"自己模糊自己"的渲染树自引用（见 backdrop 处的说明）。
-                .then(if (glassEnabled) Modifier.layerBackdrop(backdrop) else Modifier),
+                .then(if (recordBackdrop) Modifier.layerBackdrop(backdrop) else Modifier),
             enterTransition = {
-                fadeIn(motion.defaultEffectsSpec()) +
-                    slideInHorizontally(motion.defaultSpatialSpec()) { it / 4 }
+                if (reduced) EnterTransition.None
+                else fadeIn(ReaderMotion.enter()) + slideInHorizontally(ReaderMotion.enter()) { routeOffset }
             },
-            exitTransition = { fadeOut(motion.fastEffectsSpec()) },
-            popEnterTransition = { fadeIn(motion.defaultEffectsSpec()) },
+            exitTransition = { if (reduced) ExitTransition.None else fadeOut(ReaderMotion.exit()) },
+            popEnterTransition = { if (reduced) EnterTransition.None else fadeIn(ReaderMotion.enter()) },
             popExitTransition = {
-                fadeOut(motion.fastEffectsSpec()) +
-                    slideOutHorizontally(motion.fastSpatialSpec()) { it / 4 }
+                if (reduced) ExitTransition.None
+                else fadeOut(ReaderMotion.exit()) + slideOutHorizontally(ReaderMotion.exit()) { routeOffset }
             },
         ) {
             composable(Routes.MAIN) {
-                MainPagerScreen(
-                    pagerState = pagerState,
-                    floatingBarInset = if (floatingBar) 88.dp + navigationBarsBottom else 0.dp,
-                    onOpenBook = { id -> nav.navigate(Routes.detail(id)) },
-                    onOpenTag = { tag -> nav.navigate(Routes.tag(tag)) },
-                    onOpenDownloads = {
-                        nav.navigate(Routes.DOWNLOADS) { launchSingleTop = true }
-                    },
-                    onSearch = { keyword, byAuthor ->
-                        nav.navigate(Routes.search(keyword, byAuthor))
-                    },
-                    onOpenStats = { nav.navigate(Routes.STATS) { launchSingleTop = true } },
-                    onOpenCustom = { nav.navigate(Routes.SETTINGS_CUSTOM) },
-                    onOpenAbout = { nav.navigate(Routes.ABOUT) },
-                    onOpenStorageSettings = { nav.navigate(Routes.STORAGE_SETTINGS) },
-                    // 设置分类入口（PiliPlus 模式：主页只放分类，具体设置在二级页）
-                    onOpenAppearance = { nav.navigate(Routes.SETTINGS_APPEARANCE) },
-                    onOpenNetwork = { nav.navigate(Routes.SETTINGS_NETWORK) },
-                    onOpenUpdate = { nav.navigate(Routes.SETTINGS_UPDATE) },
-                    onOpenExperimental = { nav.navigate(Routes.SETTINGS_EXPERIMENTAL) },
-                )
+                Scaffold(
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    bottomBar = { if (!floatingBar) MainBottomBar(mainPagerState) },
+                ) { mainInsets ->
+                    Box(Modifier.padding(bottom = mainInsets.calculateBottomPadding())) {
+                        MainPagerScreen(
+                            pagerState = pagerState,
+                            floatingBarInset = if (floatingBar) 88.dp + navigationBarsBottom else 0.dp,
+                            onOpenBook = { id -> nav.navigate(Routes.detail(id)) },
+                            onOpenTag = { tag -> nav.navigate(Routes.tag(tag)) },
+                            onOpenDownloads = {
+                                nav.navigate(Routes.DOWNLOADS) { launchSingleTop = true }
+                            },
+                            onSearch = { keyword, byAuthor ->
+                                nav.navigate(Routes.search(keyword, byAuthor))
+                            },
+                            onOpenStats = { nav.navigate(Routes.STATS) { launchSingleTop = true } },
+                            onOpenCustom = { nav.navigate(Routes.SETTINGS_CUSTOM) },
+                            onOpenAbout = { nav.navigate(Routes.ABOUT) },
+                            onOpenStorageSettings = { nav.navigate(Routes.STORAGE_SETTINGS) },
+                            // 设置分类入口（PiliPlus 模式：主页只放分类，具体设置在二级页）
+                            onOpenAppearance = { nav.navigate(Routes.SETTINGS_APPEARANCE) },
+                            onOpenNetwork = { nav.navigate(Routes.SETTINGS_NETWORK) },
+                            onOpenUpdate = { nav.navigate(Routes.SETTINGS_UPDATE) },
+                            onOpenExperimental = { nav.navigate(Routes.SETTINGS_EXPERIMENTAL) },
+                        )
+                    }
+                }
             }
             composable(
                 Routes.SEARCH,
@@ -469,15 +477,16 @@ fun MainScaffold() {
             }
         }
         // MIUIX 悬浮底栏：覆盖在内容之上——玻璃模糊采样的正是它背后的页面内容
-        if (isMain && floatingBar) {
+        floating.AnimatedVisibility(
+            visible = { it },
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
+            enter = ReaderMotion.panelEnter(if (reduced) 0 else with(LocalDensity.current) { 10.dp.roundToPx() }),
+            exit = ReaderMotion.panelExit(if (reduced) 0 else with(LocalDensity.current) { 10.dp.roundToPx() }),
+        ) {
             MiuixMainFloatingBar(
                 mainPagerState = mainPagerState,
                 backdrop = backdrop,
-                glassEnabled = glassEnabled,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    // 浮在手势条之上（HyperOS 的做法）
-                    .navigationBarsPadding(),
+                glassEnabled = recordBackdrop,
             )
         }
         }

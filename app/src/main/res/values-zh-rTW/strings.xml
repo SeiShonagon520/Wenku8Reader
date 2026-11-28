@@ -217,6 +217,8 @@
     <string name="reader_turn_left">向左翻</string>
     <string name="reader_turn_right">向右翻</string>
     <string name="reader_auto_interval">自動翻頁間隔（秒）</string>
+    <string name="reader_quick_settings">快速排版</string>
+    <string name="reader_chapter_retry_message">章節載入失敗，仍可閱讀目前章節</string>
     <string name="reader_auto_turn">自動翻頁</string>
     <string name="reader_progress_percent">%1$d%%</string>
     <string name="reader_battery">%1$d%%</string>

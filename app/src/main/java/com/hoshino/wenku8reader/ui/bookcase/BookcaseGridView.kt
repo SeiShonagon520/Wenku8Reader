@@ -1,5 +1,6 @@
 package com.hoshino.wenku8reader.ui.bookcase
 
+import com.hoshino.wenku8reader.ui.components.ReaderMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,6 +70,11 @@ fun BookcaseCompactGridView(
                     else onOpenBook(entry.bookId)
                 },
                 onLongClick = { onLongClickBook(entry.bookId) },
+                modifier = Modifier.animateItem(
+                    fadeInSpec = null,
+                    placementSpec = ReaderMotion.settle(),
+                    fadeOutSpec = null,
+                ),
             )
         }
     }
@@ -86,7 +92,7 @@ private fun BookcaseCompactCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .bounceClick(targetScale = 0.95f, onLongClick = onLongClick, onClick = onClick),
+            .bounceClick(onLongClick = onLongClick, onClick = onClick),
     ) {
         Box(
             modifier = Modifier
@@ -94,6 +100,7 @@ private fun BookcaseCompactCard(
                 .aspectRatio(0.71f),
         ) {
             BookCover3D(
+                crossfade = false,
                 url = entry.coverUrl,
                 width = 80.dp,
                 height = 113.dp,
@@ -199,6 +206,11 @@ fun BookcaseGridView(
                     else onOpenBook(entry.bookId)
                 },
                 onLongClick = { onLongClickBook(entry.bookId) },
+                modifier = Modifier.animateItem(
+                    fadeInSpec = null,
+                    placementSpec = ReaderMotion.settle(),
+                    fadeOutSpec = null,
+                ),
             )
         }
     }
@@ -216,7 +228,7 @@ private fun BookcaseGridCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .bounceClick(targetScale = 0.94f, onLongClick = onLongClick, onClick = onClick),
+            .bounceClick(onLongClick = onLongClick, onClick = onClick),
     ) {
         Box(
             modifier = Modifier
@@ -224,6 +236,7 @@ private fun BookcaseGridCard(
                 .aspectRatio(0.71f), // 约 1:1.41 实体文库本黄金比例
         ) {
             BookCover3D(
+                crossfade = false,
                 url = entry.coverUrl,
                 width = 130.dp,
                 height = 184.dp,

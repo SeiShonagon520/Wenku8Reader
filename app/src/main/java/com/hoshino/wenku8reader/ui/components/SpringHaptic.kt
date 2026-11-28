@@ -1,7 +1,6 @@
 package com.hoshino.wenku8reader.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,7 +18,7 @@ import androidx.compose.ui.platform.LocalContext
  * 触感震动精确联动应用全局触觉设置 [LocalHapticConfig]，同时支持单击与长按事件。
  */
 fun Modifier.bounceClick(
-    targetScale: Float = 0.95f,
+    targetScale: Float = 0.97f,
     onLongClick: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ): Modifier = composed {
@@ -27,8 +26,8 @@ fun Modifier.bounceClick(
     val hapticConfig = LocalHapticConfig.current
     val context = LocalContext.current
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) targetScale else 1f,
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = 400f),
+        targetValue = if (isPressed && !LocalReduceMotion.current) targetScale else 1f,
+        animationSpec = ReaderMotion.press(isPressed),
         label = "bounceScale",
     )
 
@@ -44,8 +43,11 @@ fun Modifier.bounceClick(
                     if (hapticConfig.enabled) {
                         HapticFeedback.vibrate(context, hapticConfig.strength)
                     }
-                    tryAwaitRelease()
-                    isPressed = false
+                    try {
+                        tryAwaitRelease()
+                    } finally {
+                        isPressed = false
+                    }
                 },
                 onLongPress = {
                     if (hapticConfig.enabled) {

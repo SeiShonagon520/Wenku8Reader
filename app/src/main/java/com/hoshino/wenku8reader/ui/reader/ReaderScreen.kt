@@ -1,20 +1,23 @@
 package com.hoshino.wenku8reader.ui.reader
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import kotlinx.coroutines.Job
+import com.hoshino.wenku8reader.ui.components.ReaderMotion
+import com.hoshino.wenku8reader.ui.components.LocalReduceMotion
+import com.hoshino.wenku8reader.ui.components.ExpressiveLoadingIndicator
+import com.hoshino.wenku8reader.ui.components.ChapterLoadIndicator
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.updateTransition
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.haze
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -32,7 +35,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -209,6 +211,17 @@ fun ReaderScreen(
         chapter?.text?.let(::splitReaderParagraphs).orEmpty()
     }
     val loadError = ui.error
+    val chapterBusy = ReaderMotion.busy(ui.chapterLoading && chapter != null)
+    val snackbarHost = remember { SnackbarHostState() }
+    val retryLabel = stringResource(R.string.action_retry)
+    val chapterErrorMessage = stringResource(R.string.reader_chapter_retry_message)
+    val requestedCid = ui.requestedChapterCid
+    LaunchedEffect(loadError, requestedCid, chapter != null) {
+        if (loadError != null && requestedCid != null && chapter != null) {
+            val result = snackbarHost.showSnackbar(chapterErrorMessage, actionLabel = retryLabel)
+            if (result == SnackbarResult.ActionPerformed) vm.loadChapter(requestedCid, ui.requestedChapterFraction)
+        }
+    }
     val idx = ui.flatChapters.indexOfFirst { it.cid == ui.currentCid }
     val prev = if (idx > 0) ui.flatChapters[idx - 1] else null
     val next = if (idx in 0 until ui.flatChapters.lastIndex) ui.flatChapters[idx + 1] else null
@@ -248,39 +261,61 @@ fun ReaderScreen(
     // 返回键：预览打开时先关预览，而不是直接退出阅读器
     BackHandler(enabled = previewTarget != null) { previewTarget = null }
 
+    val reduced = LocalReduceMotion.current
+    val currentReduced by rememberUpdatedState(reduced)
+    val chrome = updateTransition(!immersive, label = "readerControls")
+    // The chrome is the only blur consumer. Once it is gone, let the reader draw directly.
+    val recordBackdrop = !reduced && (chrome.currentState || chrome.targetState)
+    val controlsBackdrop = if (recordBackdrop) hazeState else null
+    val panelOffset = if (reduced) 0 else with(LocalDensity.current) { 10.dp.roundToPx() }
+    var seekJob by remember { mutableStateOf<Job?>(null) }
+    DisposableEffect(ui.currentCid) {
+        onDispose { seekJob?.cancel() }
+    }
+
     Box(Modifier.fillMaxSize()) {
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHost) },
         containerColor = if (rs.backgroundMode == "image") Color.Transparent else paperColor,
         topBar = {
-            AnimatedVisibility(
-                visible = !immersive,
-                enter = fadeIn(spring()) + slideInVertically(spring(dampingRatio = 0.8f, stiffness = 400f)) { -it },
-                exit = fadeOut(tween(150)) + slideOutVertically(tween(150)) { -it },
-            ) {
-                ReaderTopBar(
-                    title = ui.title,
-                    onBack = onBack,
-                    onSearch = { showSearch = true },
-                    hazeState = hazeState,
-                )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                chrome.AnimatedVisibility(
+                    visible = { it },
+                    enter = ReaderMotion.panelEnter(-panelOffset),
+                    exit = ReaderMotion.panelExit(-panelOffset),
+                ) {
+                    ReaderTopBar(
+                        title = ui.title,
+                        onBack = onBack,
+                        onSearch = { showSearch = true },
+                        hazeState = controlsBackdrop,
+                    )
+                }
+                AnimatedVisibility(
+                    visible = chapterBusy,
+                    enter = ReaderMotion.panelEnter(),
+                    exit = ReaderMotion.panelExit(),
+                ) {
+                    ChapterLoadIndicator(Modifier.fillMaxWidth())
+                }
             }
         },
         bottomBar = {
-            AnimatedVisibility(
-                visible = !immersive,
-                enter = fadeIn(spring()) + slideInVertically(spring(dampingRatio = 0.8f, stiffness = 400f)) { it },
-                exit = fadeOut(tween(150)) + slideOutVertically(tween(150)) { it },
+            chrome.AnimatedVisibility(
+                visible = { it },
+                enter = ReaderMotion.panelEnter(panelOffset),
+                exit = ReaderMotion.panelExit(panelOffset),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     AnimatedVisibility(
                         visible = showQuickSettings,
-                        enter = fadeIn(spring()) + expandVertically(spring(dampingRatio = 0.8f, stiffness = 400f)),
-                        exit = fadeOut(tween(150)) + shrinkVertically(tween(150)),
+                        enter = ReaderMotion.panelEnter(panelOffset),
+                        exit = ReaderMotion.panelExit(panelOffset),
                     ) {
                         ReaderQuickSettingsIsland(
                             settings = vm.readerSettings,
                             state = rs,
-                            hazeState = hazeState,
+                            hazeState = controlsBackdrop,
                             modifier = Modifier.padding(bottom = 8.dp),
                         )
                     }
@@ -291,10 +326,11 @@ fun ReaderScreen(
                         onToggleAutoTurn = { autoTurn = !autoTurn },
                         onOpenToc = { showToc = true },
                         onSettings = { showSettings = true },
+                        quickSettingsOpen = showQuickSettings,
                         onQuickSettings = { showQuickSettings = !showQuickSettings },
                         onPrev = { prev?.let { vm.loadChapter(it.cid) } },
                         onNext = { next?.let { vm.loadChapter(it.cid) } },
-                        hazeState = hazeState,
+                        hazeState = controlsBackdrop,
                     )
                 }
             }
@@ -303,7 +339,7 @@ fun ReaderScreen(
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
-                .haze(hazeState),
+                .then(if (recordBackdrop) Modifier.hazeSource(hazeState) else Modifier),
         ) {
             val bgImagePath = rs.backgroundImagePath
             if (rs.backgroundMode == "image" && bgImagePath != null) {
@@ -510,7 +546,8 @@ fun ReaderScreen(
                         val target = pagerState.currentPage + delta
                         when {
                             target in 0 until pagedChapters.size ->
-                                pagerState.animateScrollToPage(target)
+                                if (reduced) pagerState.scrollToPage(target)
+                                else pagerState.animateScrollToPage(target, animationSpec = ReaderMotion.settle())
 
                             delta > 0 ->
                                 if (rs.autoNextChapter) next?.let { vm.loadChapter(it.cid) }
@@ -521,7 +558,7 @@ fun ReaderScreen(
                     } else if (!pageMode) {
                         // 段落懒加载模式下按"视口高度的 85%"滚动：与旧的按页翻动观感一致
                         val step = listState.layoutInfo.viewportSize.height * 0.85f * delta
-                        listState.animateScrollBy(step)
+                        if (reduced) listState.scrollBy(step) else listState.animateScrollBy(step, ReaderMotion.settle())
                     }
                 }
             }
@@ -550,7 +587,11 @@ fun ReaderScreen(
                 while (true) {
                     delay(rs.autoTurnInterval * 1000L)
                     if (pagerState.currentPage < pagedChapters.lastIndex) {
-                        pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                        val target = pagerState.currentPage + 1
+                        launch {
+                            if (currentReduced) pagerState.scrollToPage(target)
+                            else pagerState.animateScrollToPage(target, animationSpec = ReaderMotion.settle())
+                        }.join()
                     } else if (rs.autoNextChapter) {
                         val nxt = next
                         if (nxt != null) {
@@ -602,8 +643,8 @@ fun ReaderScreen(
                     },
             ) {
                 when {
-                    ui.chapterLoading && chapter == null ->
-                        CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    (ui.chapterLoading || ui.tocLoading) && chapter == null ->
+                        ExpressiveLoadingIndicator(Modifier.align(Alignment.Center))
 
                     loadError != null && chapter == null ->
                         Column(
@@ -620,8 +661,8 @@ fun ReaderScreen(
                             Button(onClick = {
                                 if (ui.flatChapters.isEmpty()) vm.openReader()
                                 else {
-                                    val cid = ui.currentCid ?: ui.flatChapters.firstOrNull()?.cid
-                                    cid?.let { vm.loadChapter(it) }
+                                    val cid = requestedCid ?: ui.currentCid ?: ui.flatChapters.firstOrNull()?.cid
+                                    cid?.let { vm.loadChapter(it, ui.requestedChapterFraction) }
                                 }
                             }) { Text(stringResource(R.string.action_retry)) }
                         }
@@ -629,7 +670,7 @@ fun ReaderScreen(
                     chapter != null -> {
                         if (pageMode) {
                             if (pagedChapters.isEmpty()) {
-                                CircularProgressIndicator(Modifier.align(Alignment.Center))
+                                ExpressiveLoadingIndicator(Modifier.align(Alignment.Center))
                             } else {
                                 HorizontalPager(
                                     state = pagerState,
@@ -692,8 +733,6 @@ fun ReaderScreen(
                         }
                     }
 
-                    ui.tocLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-
                     else -> Text(
                         stringResource(R.string.reader_toc_empty),
                         Modifier.align(Alignment.Center),
@@ -724,8 +763,8 @@ fun ReaderScreen(
                 AnimatedVisibility(
                     visible = immersive,
                     modifier = Modifier.align(Alignment.BottomCenter),
-                    enter = expandVertically(),
-                    exit = shrinkVertically(),
+                    enter = ReaderMotion.panelEnter(panelOffset),
+                    exit = ReaderMotion.panelExit(panelOffset),
                 ) {
                     val progressPercent = readingPercentOf(
                         pageMode = pageMode,
@@ -746,8 +785,8 @@ fun ReaderScreen(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = CONTENT_BOTTOM_INSET),
-                    enter = expandVertically(),
-                    exit = shrinkVertically(),
+                    enter = ReaderMotion.panelEnter(panelOffset),
+                    exit = ReaderMotion.panelExit(panelOffset),
                 ) {
                     val chapterProgress = readingFractionOf(
                         pageMode = pageMode,
@@ -767,7 +806,8 @@ fun ReaderScreen(
                             value = chapterProgress,
                             onValueChange = { progress ->
                                 suppressImmersiveUntil = System.currentTimeMillis() + 800
-                                scope.launch {
+                                seekJob?.cancel()
+                                seekJob = scope.launch {
                                     if (pageMode && pagedChapters.isNotEmpty()) {
                                         // 侧滑翻页：按页跳转
                                         pagerState.scrollToPage(
@@ -785,11 +825,6 @@ fun ReaderScreen(
                                     }
                                 }
                             },
-                            steps = if (pageMode && pagedChapters.size > 1) {
-                                (pagedChapters.size - 1).coerceIn(1, 60)
-                            } else {
-                                0
-                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 8.dp),
@@ -801,12 +836,18 @@ fun ReaderScreen(
     }
 
         // 插图全屏预览：叠在阅读器之上（可缩放/平移、点空白返回、长按保存）
-        previewTarget?.let { target ->
-            ReaderImagePreview(
-                url = target.url,
-                displayName = target.fileName(ui.title),
-                onDismiss = { previewTarget = null },
-            )
+        AnimatedContent(
+            targetState = previewTarget,
+            transitionSpec = { with(ReaderMotion) { replace() } },
+            label = "illustrationPreview",
+        ) { target ->
+            if (target != null) {
+                ReaderImagePreview(
+                    url = target.url,
+                    displayName = target.fileName(ui.title),
+                    onDismiss = { if (previewTarget == target) previewTarget = null },
+                )
+            }
         }
     }
 

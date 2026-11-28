@@ -35,6 +35,8 @@ data class ReaderUiState(
     val currentCid: String? = null,
     val resumeFraction: Float = 0f,
     val chapterLoading: Boolean = false,
+    val requestedChapterCid: String? = null,
+    val requestedChapterFraction: Float = 0f,
     val error: UiText? = null,
 )
 
@@ -157,7 +159,14 @@ class ReaderViewModel(
         val gid = _ui.value.gid ?: return
         loadChapterJob?.cancel()
         loadChapterJob = viewModelScope.launch {
-            _ui.update { it.copy(chapterLoading = true, error = null) }
+            _ui.update {
+                it.copy(
+                    chapterLoading = true,
+                    requestedChapterCid = cid,
+                    requestedChapterFraction = resumeFraction,
+                    error = null,
+                )
+            }
             val result = repository.chapterContent(gid, bookId, cid)
             // 已被更新的请求取代：直接退出，不写任何状态
             if (!isActive) return@launch
@@ -208,6 +217,7 @@ class ReaderViewModel(
             _ui.update {
                 it.copy(
                     chapterLoading = false,
+                    requestedChapterCid = null,
                     currentCid = cid,
                     currentChapter = display,
                     resumeFraction = resumeFraction.coerceIn(0f, 1f),

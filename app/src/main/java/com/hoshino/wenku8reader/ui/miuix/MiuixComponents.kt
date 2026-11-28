@@ -1,5 +1,8 @@
 package com.hoshino.wenku8reader.ui.miuix
 
+import com.hoshino.wenku8reader.ui.components.LocalReduceMotion
+import com.hoshino.wenku8reader.ui.components.ReaderMotion
+import com.hoshino.wenku8reader.ui.components.StaticLoadingIndicator
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
@@ -411,7 +414,13 @@ fun MiuixCoverRow(
 @Composable
 fun MiuixLoading(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(progress = null)
+        if (ReaderMotion.busy(true)) {
+            if (LocalReduceMotion.current) {
+                StaticLoadingIndicator(Modifier.size(28.dp), MiuixTheme.colorScheme.primary)
+            } else {
+                CircularProgressIndicator(progress = null)
+            }
+        }
     }
 }
 

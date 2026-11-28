@@ -1,5 +1,6 @@
 package com.hoshino.wenku8reader.ui.reader
 
+import com.hoshino.wenku8reader.ui.components.ReaderMotion
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -262,10 +263,12 @@ private fun QuickModeSegmentItem(
 ) {
     val bgColor by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        animationSpec = ReaderMotion.feedback(),
         label = "segmentBg",
     )
     val textColor by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = ReaderMotion.feedback(),
         label = "segmentText",
     )
 

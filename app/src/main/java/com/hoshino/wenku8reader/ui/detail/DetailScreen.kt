@@ -1,13 +1,10 @@
 package com.hoshino.wenku8reader.ui.detail
 
+import com.hoshino.wenku8reader.ui.components.ReaderMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -180,8 +177,7 @@ fun DetailScreen(
                 }
                 AnimatedVisibility(
                     visibleState = entered,
-                    enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
-                        slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it / 16 },
+                    enter = ReaderMotion.panelEnter(),
                 ) {
                     Column(
                         Modifier
@@ -357,10 +353,8 @@ fun DetailScreen(
 
                                 AnimatedVisibility(
                                     visible = job != null,
-                                    enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
-                                        expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
-                                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                                        shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
+                                    enter = ReaderMotion.panelEnter() + expandVertically(ReaderMotion.enter()),
+                                    exit = ReaderMotion.panelExit() + shrinkVertically(ReaderMotion.exit()),
                                 ) {
                                     val j = job
                                     Spacer(Modifier.height(12.dp))

@@ -1,5 +1,7 @@
 package com.hoshino.wenku8reader.ui.common
 
+import com.hoshino.wenku8reader.ui.components.LocalReduceMotion
+import com.hoshino.wenku8reader.ui.components.ReaderMotion
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
@@ -37,7 +39,7 @@ fun coverImageRequest(
     .data(url?.let(Wenku8Hosts::normalizeImageUrl))
     .size(widthPx, heightPx)
     .setHeader("Referer", Wenku8Hosts.IMAGE_REFERER)
-    .apply { if (crossfade) crossfade(true) }
+    .apply { if (crossfade) crossfade(ReaderMotion.ImageFadeMillis) }
     .build()
 
 /**
@@ -59,8 +61,9 @@ fun rememberCoverRequest(
     val density = LocalDensity.current
     val w = with(density) { width.roundToPx() }
     val h = with(density) { height.roundToPx() }
-    return remember(url, w, h, crossfade) {
-        coverImageRequest(context, url, w, h, crossfade)
+    val fade = crossfade && !LocalReduceMotion.current
+    return remember(context, url, w, h, fade) {
+        coverImageRequest(context, url, w, h, fade)
     }
 }
 
