@@ -1,6 +1,7 @@
 package com.hoshino.wenku8reader.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.ui.platform.LocalDensity
@@ -204,6 +205,8 @@ fun MainScaffold() {
         val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
         val routeOffset = with(LocalDensity.current) { 24.dp.roundToPx() } * direction
         val reduced = LocalReduceMotion.current
+        val floating = updateTransition(isMain && floatingBar, label = "floatingNavigation")
+        val recordBackdrop = glassEnabled && !reduced && (floating.currentState || floating.targetState)
         Box(Modifier.fillMaxSize()) {
         NavHost(
             navController = nav,
@@ -211,7 +214,7 @@ fun MainScaffold() {
             modifier = Modifier
                 // 模糊源只登记页面内容；底栏（消费者）在外层 Box 里，不在这一层内，
                 // 避免"自己模糊自己"的渲染树自引用（见 backdrop 处的说明）。
-                .then(if (glassEnabled) Modifier.layerBackdrop(backdrop) else Modifier),
+                .then(if (recordBackdrop) Modifier.layerBackdrop(backdrop) else Modifier),
             enterTransition = {
                 if (reduced) EnterTransition.None
                 else fadeIn(ReaderMotion.enter()) + slideInHorizontally(ReaderMotion.enter()) { routeOffset }
@@ -474,8 +477,8 @@ fun MainScaffold() {
             }
         }
         // MIUIX 悬浮底栏：覆盖在内容之上——玻璃模糊采样的正是它背后的页面内容
-        AnimatedVisibility(
-            visible = isMain && floatingBar,
+        floating.AnimatedVisibility(
+            visible = { it },
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
             enter = ReaderMotion.panelEnter(if (reduced) 0 else with(LocalDensity.current) { 10.dp.roundToPx() }),
             exit = ReaderMotion.panelExit(if (reduced) 0 else with(LocalDensity.current) { 10.dp.roundToPx() }),
@@ -483,7 +486,7 @@ fun MainScaffold() {
             MiuixMainFloatingBar(
                 mainPagerState = mainPagerState,
                 backdrop = backdrop,
-                glassEnabled = glassEnabled,
+                glassEnabled = recordBackdrop,
             )
         }
         }

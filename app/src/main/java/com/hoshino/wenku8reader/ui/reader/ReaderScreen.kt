@@ -15,8 +15,9 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.updateTransition
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.haze
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -262,6 +263,10 @@ fun ReaderScreen(
 
     val reduced = LocalReduceMotion.current
     val currentReduced by rememberUpdatedState(reduced)
+    val chrome = updateTransition(!immersive, label = "readerControls")
+    // The chrome is the only blur consumer. Once it is gone, let the reader draw directly.
+    val recordBackdrop = !reduced && (chrome.currentState || chrome.targetState)
+    val controlsBackdrop = if (recordBackdrop) hazeState else null
     val panelOffset = if (reduced) 0 else with(LocalDensity.current) { 10.dp.roundToPx() }
     var seekJob by remember { mutableStateOf<Job?>(null) }
     DisposableEffect(ui.currentCid) {
@@ -274,8 +279,8 @@ fun ReaderScreen(
         containerColor = if (rs.backgroundMode == "image") Color.Transparent else paperColor,
         topBar = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                AnimatedVisibility(
-                    visible = !immersive,
+                chrome.AnimatedVisibility(
+                    visible = { it },
                     enter = ReaderMotion.panelEnter(-panelOffset),
                     exit = ReaderMotion.panelExit(-panelOffset),
                 ) {
@@ -283,7 +288,7 @@ fun ReaderScreen(
                         title = ui.title,
                         onBack = onBack,
                         onSearch = { showSearch = true },
-                        hazeState = hazeState,
+                        hazeState = controlsBackdrop,
                     )
                 }
                 AnimatedVisibility(
@@ -296,8 +301,8 @@ fun ReaderScreen(
             }
         },
         bottomBar = {
-            AnimatedVisibility(
-                visible = !immersive,
+            chrome.AnimatedVisibility(
+                visible = { it },
                 enter = ReaderMotion.panelEnter(panelOffset),
                 exit = ReaderMotion.panelExit(panelOffset),
             ) {
@@ -310,7 +315,7 @@ fun ReaderScreen(
                         ReaderQuickSettingsIsland(
                             settings = vm.readerSettings,
                             state = rs,
-                            hazeState = hazeState,
+                            hazeState = controlsBackdrop,
                             modifier = Modifier.padding(bottom = 8.dp),
                         )
                     }
@@ -325,7 +330,7 @@ fun ReaderScreen(
                         onQuickSettings = { showQuickSettings = !showQuickSettings },
                         onPrev = { prev?.let { vm.loadChapter(it.cid) } },
                         onNext = { next?.let { vm.loadChapter(it.cid) } },
-                        hazeState = hazeState,
+                        hazeState = controlsBackdrop,
                     )
                 }
             }
@@ -334,7 +339,7 @@ fun ReaderScreen(
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
-                .haze(hazeState),
+                .then(if (recordBackdrop) Modifier.hazeSource(hazeState) else Modifier),
         ) {
             val bgImagePath = rs.backgroundImagePath
             if (rs.backgroundMode == "image" && bgImagePath != null) {
