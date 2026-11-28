@@ -42,7 +42,7 @@ class MainPagerState(
             val myJob = coroutineContext.job
             try {
                 if (reduceMotion()) pagerState.scrollToPage(targetIndex)
-                else pagerState.animateScrollToPage(targetIndex, animationSpec = ReaderMotion.settle())
+                else pagerState.animateScrollToPage(targetIndex, animationSpec = ReaderMotion.enter())
             } finally {
                 if (navJob == myJob) {
                     isNavigating = false
